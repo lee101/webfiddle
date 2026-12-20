@@ -40,6 +40,7 @@
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:site" content="@LeeLeePenkman">
     <meta name="twitter:image" content="https://webfiddle.net/static/images/webfiddle-og-1200x630.png">
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"WebFiddle","url":"https://webfiddle.net/","publisher":{"@type":"Organization","name":"App.nz","url":"https://app.nz"}}</script>
     <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"WebFiddle","url":"https://webfiddle.net/","applicationCategory":"DeveloperApplication","operatingSystem":"Any (web browser)","browserRequirements":"Requires JavaScript","description":"Online editor to rewrite any website with your own JavaScript and CSS, preview live and share a link.","image":"https://webfiddle.net/static/images/webfiddle-og-1200x630.png","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"publisher":{"@type":"Organization","name":"App.nz","url":"https://app.nz"}}</script>
 
     <script defer src="/static/bower_components/jquery/dist/jquery.min.js"></script>
@@ -58,10 +59,10 @@
     <script defer src="/static/js/inlet.js"></script>
     <script defer src="/static/js/webutils.js"></script>
     <script defer src="/static/js/fiddle.js"></script>
-    <script defer src="/static/js/options.js?v=2"></script>
-    <script defer src="/static/js/webframe.js?v=4"></script>
-    <script defer src="/static/js/main.js?v=4"></script>
-    <script defer src="/static/js/panes.js?v=3"></script>
+    <script defer src="/static/js/options.js?v=3"></script>
+    <script defer src="/static/js/webframe.js?v=5"></script>
+    <script defer src="/static/js/main.js?v=5"></script>
+    <script defer src="/static/js/panes.js?v=4"></script>
 
     <script>window.__thConfig={siteId:'thw_8WNiEdx-rI5OPevhrCWGXRLEWFWshMyF'};window.th=window.th||function(){(window.th.q=window.th.q||[]).push(arguments)};</script>
     <script async src="https://twohelixes.com/static/th.js"></script>
@@ -72,8 +73,8 @@
     <link rel="stylesheet" href="/static/bower_components/codemirror/lib/codemirror.css">
     <link rel="stylesheet" href="/static/bower_components/codemirror/addon/hint/show-hint.css">
     <link rel="stylesheet" href="/static/ext-4.2.1.883/resources/ext-theme-neptune/ext-theme-neptune-all.css">
-    <link rel="stylesheet" href="/static/stylesheets/style.css">
-    <link rel="stylesheet" href="/static/stylesheets/webfiddle-ux.css?v=3">
+    <link rel="stylesheet" href="/static/stylesheets/style.css?v=2">
+    <link rel="stylesheet" href="/static/stylesheets/webfiddle-ux.css?v=6">
 
     {% block cssheaders %}{% endblock %}
 </head>
@@ -94,28 +95,41 @@
 </div>
 
 <header class="main-header">
-    <a href="/" class="main-header_home" aria-label="WebFiddle home"><img src="/static/images/webfiddle-icon50x64.png" width="64" height="50" alt="WebFiddle logo"/></a>
+    <a href="/" class="main-header_home" aria-label="WebFiddle home"><img src="/static/images/webfiddle-icon50x64.png" width="38" height="30" alt="WebFiddle logo"/></a>
     <h1 class="main-header_heading">Web<span class="webfiddle-light-blue">Fiddle</span></h1>
-    <a id="save" class="btn header-btn" title="ctrl + s" href="#">
-        <i class="fa fa-save"></i> Save <br/><span class="web-extra">ctrl+s</span>
-    </a><a id="webfiddle_run" class="btn header-btn" title="ctrl + enter" href="#">
-        <i class="fa fa-play"></i> Run <br/><span class="web-extra">ctrl+enter</span>
-    </a><a id="share" class="btn header-btn" href="#">
-        <i class="fa fa-share-alt"></i> Share
-    </a>
+    <button type="button" id="webfiddle_run" class="btn header-btn header-btn--primary" title="Run (Ctrl/Cmd + Enter)">
+        <i class="fa fa-play" aria-hidden="true"></i> <span class="wf-btn-label">Run</span><span class="web-extra">ctrl+enter</span>
+    </button>
+    <button type="button" id="save" class="btn header-btn" title="Save (Ctrl/Cmd + S)">
+        <i class="fa fa-save" aria-hidden="true"></i> <span class="wf-btn-label wf-btn-label-opt">Save</span><span class="web-extra">ctrl+s</span>
+    </button>
+    <button type="button" id="wf-fork" class="btn header-btn" title="Save a new copy (remix)">
+        <i class="fa fa-code-fork" aria-hidden="true"></i> <span class="wf-btn-label wf-btn-label-opt">Fork</span><span class="web-extra">new copy</span>
+    </button>
+    <button type="button" id="share" class="btn header-btn" title="Share link, userscript, or bookmarklet">
+        <i class="fa fa-share-alt" aria-hidden="true"></i> <span class="wf-btn-label">Share</span>
+    </button>
+    <span class="wf-header-spacer"></span>
     {% if user %}
     <span class="user-info">{{ user }}</span>
-    <a class="btn header-btn" href="/logout">Logout</a>
+    <a class="btn header-btn header-btn--ghost" href="/logout">Logout</a>
     {% else %}
-    <a class="btn header-btn" id="login-link" href="/login">Login</a>
+    <a class="btn header-btn header-btn--ghost" id="login-link" href="/login"><span class="wf-btn-label">Login</span></a>
     {% endif %}
-    <a class="btn header-btn" href="/blog">Blog</a>
+    <a class="btn header-btn header-btn--ghost header-btn--secondary-mobile" href="/blog">Blog</a>
 </header>
 <section id="wf-onboard" class="wf-onboard" aria-label="Getting started">
-    <span class="wf-onboard_short"><b>New here?</b> Edit the code, press <b>Run</b>, then <b>Share</b> your link.</span><span class="wf-onboard_steps"><b>New here?</b> <span>1. Set a <b>start URL</b> and edit the JavaScript/CSS</span> <span>2. Press <b>Run</b> (Ctrl+Enter) to see it live</span> <span>3. <b>Share</b> to get a link to your remix</span></span>
+    <span class="wf-onboard_short"><b>New?</b> Edit code, tap <b>Run</b>, then <b>Share</b>.</span><span class="wf-onboard_steps"><b>New here?</b> <span>1. Pick a <b>start URL</b> or template</span> <span>2. Press <b>Run</b> (Ctrl+Enter)</span> <span>3. <b>Share</b> your link or bookmarklet</span></span>
     <button type="button" class="wf-onboard_try" id="wf-onboard-try">Try it now</button>
     <button type="button" class="wf-onboard_close" id="wf-onboard-close" aria-label="Dismiss tips">&times;</button>
 </section>
+<nav id="wf-mobile-tabs" class="wf-mobile-tabs" aria-label="Editor views" role="tablist">
+    <button type="button" role="tab" data-tab="js" aria-selected="true" class="is-active">JS</button>
+    <button type="button" role="tab" data-tab="css" aria-selected="false">CSS</button>
+    <button type="button" role="tab" data-tab="preview" aria-selected="false">Preview</button>
+    <button type="button" role="tab" data-tab="options" aria-selected="false">Options</button>
+</nav>
+<div id="wf-toast" class="wf-toast" role="status" aria-live="polite"></div>
 <script>try{if(localStorage.getItem('wf_onboard_seen_v1'))document.getElementById('wf-onboard').hidden=true}catch(e){}</script>
 <main id="main-content" class="main-content">
     {% block content %}{% endblock %}

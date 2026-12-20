@@ -10,11 +10,48 @@ var main = (function ($) {
         lineNumbers: true,
         lineWrapping: true,
         extraKeys: {"Ctrl-Space": "autocomplete"},
-//        completeSingle: false,
-        tabMode: 'spaces' // or 'shift'
+        tabMode: 'spaces'
     };
 
-    // Add fallback for currentSavedFiddle
+    var STARTER_TEMPLATES = [
+        {
+            name: 'Dark Mode',
+            desc: 'Clean dark theme for any site',
+            title: 'dark-mode',
+            description: 'Instant dark mode stylesheet for reading at night',
+            start_url: 'www.example.com',
+            script: '// Add a dark mode class\ndocument.documentElement.classList.add("wf-dark");\n',
+            style: 'html, body {\n    background: #0f172a !important;\n    color: #e2e8f0 !important;\n}\ndiv, main, article, section {\n    background: #1e293b !important;\n    color: #f1f5f9 !important;\n    border-radius: 10px;\n}\na { color: #60a5fa !important; }\n'
+        },
+        {
+            name: 'Reader Focus',
+            desc: 'Comfortable typography & centered column',
+            title: 'reader-mode',
+            description: 'Distraction-free reader layout with generous line height',
+            start_url: 'www.example.com',
+            script: '// Highlight reading time estimate\nvar words = (document.body.innerText || "").trim().split(/\\s+/).length;\nvar mins = Math.max(1, Math.round(words / 200));\nvar badge = document.createElement("div");\nbadge.textContent = mins + " min read";\nbadge.style.cssText = "position:fixed;top:12px;right:12px;background:#0d2a4a;color:#fff;padding:6px 12px;border-radius:999px;font:600 12px sans-serif;z-index:9999;";\ndocument.body.appendChild(badge);\n',
+            style: 'body {\n    background: #faf6ee !important;\n    color: #2c241b !important;\n    font-family: Georgia, serif !important;\n    line-height: 1.75 !important;\n    font-size: 18px !important;\n}\ndiv, main, article {\n    max-width: 680px !important;\n    margin: 2rem auto !important;\n    padding: 2rem !important;\n    background: #fffdf8 !important;\n    border-radius: 8px;\n    box-shadow: 0 2px 16px rgba(44,36,27,0.08);\n}\n'
+        },
+        {
+            name: 'Retro Terminal',
+            desc: 'Matrix green-on-black CRT look',
+            title: 'retro-terminal',
+            description: 'Classic green phosphor terminal makeover',
+            start_url: 'www.example.com',
+            script: '// Add a terminal cursor to the main heading\nvar h1 = document.querySelector("h1");\nif (h1) h1.textContent = "> " + h1.textContent + "_";\n',
+            style: 'html, body, div, main {\n    background: #060b06 !important;\n    color: #4ade80 !important;\n    font-family: "Courier New", monospace !important;\n    border-color: #166534 !important;\n}\na { color: #86efac !important; text-decoration: underline !important; }\n'
+        },
+        {
+            name: 'Gradient Card',
+            desc: 'Modern hero gradient & floating card',
+            title: 'gradient-card',
+            description: 'Live JavaScript and CSS remix starter page',
+            start_url: 'www.example.com',
+            script: '// Customize any page with live JavaScript\nvar heading = document.querySelector("h1");\nif (heading) {\n    heading.textContent = "Edited live with WebFiddle!";\n}\n',
+            style: 'body {\n    background: linear-gradient(135deg, #0d2a4a 0%, #1d4e89 100%);\n    color: #f8fafc;\n}\ndiv {\n    background: rgba(255, 255, 255, 0.96) !important;\n    color: #0f172a;\n    border-radius: 12px;\n    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);\n}\n'
+        }
+    ];
+
     if (typeof currentSavedFiddle === 'undefined') {
         window.currentSavedFiddle = {
             id: '',
@@ -28,14 +65,100 @@ var main = (function ($) {
         };
     }
 
+    var toastTimer = null;
+    self.toast = function (msg, isError) {
+        var $t = $('#wf-toast');
+        if (!$t.length) return;
+        $t.text(msg).toggleClass('is-error', !!isError).addClass('is-visible');
+        if (toastTimer) window.clearTimeout(toastTimer);
+        toastTimer = window.setTimeout(function () {
+            $t.removeClass('is-visible');
+        }, 2600);
+    };
+
+    var randomId = function () {
+        var chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+        var out = '';
+        for (var i = 0; i < 6; i++) {
+            out += chars.charAt(Math.floor(Math.random() * chars.length));
+        }
+        return out;
+    };
+
+    var copyText = function (text, btn) {
+        var done = function () {
+            if (!btn) return;
+            var $b = $(btn), orig = $b.data('orig') || $b.text();
+            $b.data('orig', orig).text('Copied!');
+            window.setTimeout(function () { $b.text(orig); }, 2000);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(done, function () {
+                fallbackCopy(text);
+                done();
+            });
+        } else {
+            fallbackCopy(text);
+            done();
+        }
+    };
+
+    var fallbackCopy = function (text) {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta);
+    };
+
+    var buildBookmarklet = function (f) {
+        var css = JSON.stringify(f.style || '');
+        var js = f.script || '';
+        var code = '(function(){' +
+            'if(' + css + '){var s=document.createElement("style");s.textContent=' + css + ';document.head.appendChild(s);}' +
+            'try{' + js + '}catch(e){console.error(e);}' +
+            '})();';
+        return 'javascript:' + encodeURIComponent(code);
+    };
+
+    var buildUserscript = function (f) {
+        var host = webutils.removeProtocol(f.start_url || '*').split('/')[0] || '*';
+        var match = host === '*' ? '*://*/*' : '*://' + host + '/*';
+        var css = JSON.stringify(f.style || '');
+        return [
+            '// ==UserScript==',
+            '// @name         ' + (f.title || 'WebFiddle Remix'),
+            '// @description  ' + (f.description || 'Created with WebFiddle.net'),
+            '// @version      1.0',
+            '// @match        ' + match,
+            '// @grant        none',
+            '// ==/UserScript==',
+            '',
+            '(function() {',
+            "  'use strict';",
+            '  var css = ' + css + ';',
+            '  if (css) {',
+            '    var style = document.createElement("style");',
+            '    style.textContent = css;',
+            '    document.head.appendChild(style);',
+            '  }',
+            f.script || '',
+            '})();'
+        ].join('\n');
+    };
+
     self.setup = function () {
+        if (!$('#js-editor').length || !$('#css-editor').length) return;
+
         window.jsEditor = CodeMirror($('#js-editor')[0], $.extend({
             mode: {name: "javascript", globalVars: true}
         }, defaultCodeMirrorOptions));
 
         window.cssEditor = CodeMirror($('#css-editor')[0], $.extend({
             mode: "css"
-
         }, defaultCodeMirrorOptions));
 
         jsEditor.getInputField().setAttribute('aria-label', 'JavaScript editor');
@@ -44,67 +167,146 @@ var main = (function ($) {
         Inlet(cssEditor);
 
         fiddle.setUp(currentSavedFiddle);
-
         webFrame.setUp(currentSavedFiddle);
 
         self.addEditorCompletion(jsEditor, 'js');
         self.addEditorCompletion(cssEditor, 'css');
 
+        // Mobile tabs setup
+        var activeTab = 'js';
+        var isMobile = function () { return window.innerWidth <= 768; };
+        var paneSelectors = {
+            js: '.wf-pane-js',
+            css: '.wf-pane-css',
+            preview: '.wf-pane-preview',
+            options: '.wf-pane-options'
+        };
+        var applyMobileTab = function (tab) {
+            activeTab = tab;
+            $('#wf-mobile-tabs button').each(function () {
+                var isAct = $(this).data('tab') === tab;
+                $(this).toggleClass('is-active', isAct).attr('aria-selected', isAct ? 'true' : 'false');
+            });
+            $('.x-border-layout-ct > .x-panel').removeClass('wf-tab-active');
+            if (isMobile()) {
+                $('body').addClass('wf-mobile-mode');
+                $(paneSelectors[tab]).addClass('wf-tab-active');
+                if (tab === 'options' && window.viewport) {
+                    var west = window.viewport.down('panel[region=west]');
+                    if (west && west.collapsed) west.expand(false);
+                }
+                window.setTimeout(function () {
+                    if (tab === 'js' && window.jsEditor) window.jsEditor.refresh();
+                    if (tab === 'css' && window.cssEditor) window.cssEditor.refresh();
+                }, 40);
+            } else {
+                $('body').removeClass('wf-mobile-mode');
+            }
+        };
+        $('#wf-mobile-tabs').on('click', 'button', function () {
+            applyMobileTab($(this).data('tab'));
+        });
 
         var setMainHeight = function () {
             var $tip = $('#wf-onboard');
-            var mainHeight = $(window).height() - $('.main-header').outerHeight() - ($tip.is(':visible') ? $tip.outerHeight() : 0);
-            $('.main-content').height(mainHeight);
+            var $tabs = $('#wf-mobile-tabs');
+            var mainHeight = $(window).height()
+                - ($('.main-header').outerHeight() || 0)
+                - ($tip.is(':visible') ? $tip.outerHeight() : 0)
+                - ($tabs.is(':visible') ? $tabs.outerHeight() : 0);
+            $('.main-content').height(Math.max(200, mainHeight));
         };
 
         var refreshUI = function () {
             setMainHeight();
-            viewport.doLayout();
+            if (window.viewport && !isMobile()) {
+                window.viewport.doLayout();
+            }
+            applyMobileTab(activeTab);
+            if (window.jsEditor) window.jsEditor.refresh();
+            if (window.cssEditor) window.cssEditor.refresh();
         };
 
-        $(window).resize(refreshUI);
-        window.setTimeout(refreshUI, 2000);
+        $(window).on('resize', refreshUI);
+        window.setTimeout(refreshUI, 1000);
         refreshUI();
 
-        var saveFunction = function (evt, callback) {
-            if (typeof callback == 'undefined') {
-                callback = function () {
-                }
+        // Starter Remix Templates
+        var $tplList = $('#wf-templates-list');
+        if ($tplList.length) {
+            STARTER_TEMPLATES.forEach(function (tpl, idx) {
+                var $btn = $('<button type="button" class="wf-tpl-btn"></button>')
+                    .attr('data-tpl-idx', idx)
+                    .append($('<strong>').text(tpl.name))
+                    .append($('<span>').text(tpl.desc));
+                $tplList.append($btn);
+            });
+            $tplList.on('click', '.wf-tpl-btn', function () {
+                var tpl = STARTER_TEMPLATES[parseInt($(this).attr('data-tpl-idx'), 10)];
+                if (!tpl) return;
+                options.setTitle(tpl.title);
+                options.setDescription(tpl.description);
+                options.setStartUrl(tpl.start_url);
+                jsEditor.setValue(tpl.script);
+                cssEditor.setValue(tpl.style);
+                self.toast('Loaded "' + tpl.name + '" template');
+                runFunction();
+            });
+        }
+
+        var saveFunction = function (evt, callback, forceNewId) {
+            if (typeof callback === 'undefined') {
+                callback = function () {};
             }
             webutils.setIconLoading('#save');
 
             var currentFiddle = fiddle.getCurrentFiddle();
+            if (forceNewId || !currentFiddle.id || currentFiddle.id === 'd8c4vu') {
+                currentFiddle.id = randomId();
+            }
 
             $.ajax({
                 url: '/createfiddle',
+                type: 'POST',
                 data: currentFiddle,
+                cache: false,
                 success: function (data) {
-
                     if (data === "success") {
                         webutils.setIconDone('#save');
                         fiddle.setSavedFiddle(currentFiddle);
-                        history.replaceState({}, 'fiddle', '/' + webutils.urlencode(currentFiddle.title) + '-' + currentFiddle.id);
-                        callback()
+                        history.replaceState({}, 'fiddle', '/' + webutils.urlencode(currentFiddle.title || 'fiddle') + '-' + currentFiddle.id);
+                        self.toast(forceNewId ? 'Forked into a new remix!' : 'Saved!');
+                        callback();
+                    } else {
+                        webutils.setIconDone('#save');
+                        self.toast('Save failed — please retry', true);
                     }
                 },
-                "type": "GET",
-                "cache": false,
-                "error": function (xhr, error, thrown) {
-                    //flash msg
-
-                    if (error == "parsererror") {
-                    }
+                error: function () {
+                    webutils.setIconDone('#save');
+                    self.toast('Save failed — check your connection', true);
                 }
             });
             return false;
         };
-        $('#save').on('click', saveFunction);
+
+        $('#save').on('click', function (evt) {
+            evt.preventDefault();
+            return saveFunction(evt);
+        });
+        $('#wf-fork').on('click', function (evt) {
+            evt.preventDefault();
+            return saveFunction(evt, function () {
+                webFrame.navigateTo(fiddle.getSavedFiddle());
+            }, true);
+        });
         $(document).on('keydown', function (event) {
-            if (event.which == 83 && event.ctrlKey) {
+            if ((event.ctrlKey || event.metaKey) && event.which == 83) {
                 event.preventDefault();
-                saveFunction();
+                saveFunction(event);
             }
         });
+
         var escAttr = function (v) {
             return String(v || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
         };
@@ -126,29 +328,36 @@ var main = (function ($) {
                 '<a class="wf-btn" target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=' + u + '"><i class="fa fa-facebook" aria-hidden="true"></i> Facebook</a>' +
                 '<a class="wf-btn" target="_blank" rel="noopener" href="https://www.reddit.com/submit?url=' + u + '&title=' + t + '"><i class="fa fa-reddit" aria-hidden="true"></i> Reddit</a>' +
                 '<a class="wf-btn" target="_blank" rel="noopener" href="https://news.ycombinator.com/submitlink?u=' + u + '&t=' + t + '"><i class="fa fa-hacker-news" aria-hidden="true"></i> Hacker News</a>' +
-                '</div><p class="wf-share_note">Links show a preview card with your fiddle title and description, so name your fiddle in the Options panel before sharing.</p></div>'
+                '</div>' +
+                '<div class="wf-share_exports">' +
+                '<span class="wf-share_exports_label">Take your remix anywhere</span>' +
+                '<button type="button" id="wf-copy-bookmarklet"><i class="fa fa-bookmark" aria-hidden="true"></i> Copy Bookmarklet</button>' +
+                '<button type="button" id="wf-copy-userscript"><i class="fa fa-file-code-o" aria-hidden="true"></i> Copy Userscript</button>' +
+                '<a class="wf-btn" target="_blank" rel="noopener" href="' + escAttr(fullUrl) + '"><i class="fa fa-external-link" aria-hidden="true"></i> Open Fullscreen</a>' +
+                '</div>' +
+                '<p class="wf-share_note">Links show a preview card with your fiddle title and description, so name your fiddle in the Options panel before sharing.</p></div>'
             );
             $('#wf-native-share').on('click', function () {
                 navigator.share({title: f.title || 'WebFiddle', text: text, url: editorUrl}).catch(function () {});
             });
             $('.wf-copy').on('click', function () {
-                var $b = $(this), input = document.getElementById($b.data('target'));
-                var done = function () {
-                    $b.text('Copied!');
-                    window.setTimeout(function () { $b.text('Copy'); }, 2000);
-                };
-                input.select();
-                if (navigator.clipboard) {
-                    navigator.clipboard.writeText(input.value).then(done, function () { document.execCommand('copy'); done(); });
-                } else {
-                    document.execCommand('copy');
-                    done();
+                var input = document.getElementById($(this).data('target'));
+                if (input) {
+                    input.select();
+                    copyText(input.value, this);
                 }
+            });
+            $('#wf-copy-bookmarklet').on('click', function () {
+                copyText(buildBookmarklet(fiddle.getCurrentFiddle()), this);
+            });
+            $('#wf-copy-userscript').on('click', function () {
+                copyText(buildUserscript(fiddle.getCurrentFiddle()), this);
             });
             window.setTimeout(function () {
                 $('#wf-share-editor').focus().select();
             }, 200);
         };
+
         var shareFunction = function (evt) {
             if (evt) evt.preventDefault();
             var shown = false;
@@ -163,20 +372,24 @@ var main = (function ($) {
             return false;
         };
         $('#share').on('click', shareFunction);
-        var runFunction = function (evt) {
-            webutils.setIconLoading('#webfiddle_run');
 
+        var runFunction = function (evt) {
+            if (evt) evt.preventDefault();
+            webutils.setIconLoading('#webfiddle_run');
+            if (isMobile()) {
+                applyMobileTab('preview');
+            }
             saveFunction(evt, function () {
                 webutils.setIconDone('#webfiddle_run');
-
                 webFrame.navigateTo(fiddle.getSavedFiddle());
             });
             return false;
         };
         $('#webfiddle_run').on('click', runFunction);
         $(document).on('keydown', function (event) {
-            if (event.which == 13 && event.ctrlKey) {
-                runFunction();
+            if ((event.ctrlKey || event.metaKey) && event.which == 13) {
+                event.preventDefault();
+                runFunction(event);
             }
         });
 
@@ -185,6 +398,7 @@ var main = (function ($) {
         };
         fixAlts();
         window.setTimeout(fixAlts, 2500);
+
         var tipKey = 'wf_onboard_seen_v1', $tip = $('#wf-onboard');
         var tipSeen = false;
         try { tipSeen = !!window.localStorage.getItem(tipKey); } catch (e) {}
@@ -199,10 +413,11 @@ var main = (function ($) {
         $('#wf-onboard-close').on('click', hideTip);
         $('#wf-onboard-try').on('click', function () {
             hideTip();
+            if (isMobile()) applyMobileTab('js');
             jsEditor.focus();
             jsEditor.setCursor(jsEditor.lineCount(), 0);
         });
-        $('#webfiddle_run, #save, #share').on('click', function () {
+        $('#webfiddle_run, #save, #share, #wf-fork').on('click', function () {
             if (!$tip.attr('hidden')) hideTip();
         });
 
@@ -235,38 +450,25 @@ var main = (function ($) {
             var isAlphabetical = event.which >= 97 && event.which <= 122;
             if (isAlphabetical) {
                 times++;
-            }
-            else {
+            } else {
                 times = 0;
             }
             var hashKey = (event.which == 35 && event.shiftKey);
             var dotKey = event.which == 46;
-            var show = hashKey || dotKey;
-            //51 shift  190
-            if (times >= 1 || show) {
+            if (times >= 1 || hashKey || dotKey) {
                 editor.showHint({completeSingle: false});
             }
-            //INJECT INTO IFRAME
             if (type == 'css') {
                 webFrame.setCSS(editor.getValue());
             }
-        })
-        
-        // Also handle keydown for non-printable keys
-        editor.on('change', function (codeMirror, event) {
-            // Show hint on every keydown
-            // editor.showHint({completeSingle: false});
+        });
 
-            // INJECT INTO IFRAME
+        editor.on('change', function () {
             if (type == 'css') {
                 webFrame.setCSS(editor.getValue());
             }
         });
     };
 
-
     return self;
 })(jQuery);
-
-
-

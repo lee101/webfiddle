@@ -145,18 +145,28 @@ type Fiddle struct {
 
 var defaultFiddle = Fiddle{
 	ID:             "d8c4vu",
-	Title:          "cats",
-	Description:    "cats via the cat api",
-	StartURL:       "www.google.com",
+	Title:          "starter",
+	Description:    "Live JavaScript and CSS remix starter page",
+	StartURL:       "www.example.com",
 	ScriptLanguage: 0,
 	StyleLanguage:  0,
-	Script: `// replace the first image we see with a cat
-document.images[0].src = 'http://thecatapi.com/api/images/get?format=src&type=gif';
-
-// replace the google logo with a cat
-document.getElementById('lga').innerHTML = '<a href="http://thecatapi.com"><img src="http://thecatapi.com/api/images/get?format=src&type=gif"></a>';
+	Script: `// Customize any page with live JavaScript
+var heading = document.querySelector('h1');
+if (heading) {
+    heading.textContent = 'Edited live with WebFiddle!';
+}
 `,
-	Style: "body {\n    background-color: skyblue;\n}\n",
+	Style: `body {
+    background: linear-gradient(135deg, #0d2a4a 0%, #1d4e89 100%);
+    color: #f8fafc;
+}
+div {
+    background: rgba(255, 255, 255, 0.96) !important;
+    color: #0f172a;
+    border-radius: 12px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+}
+`,
 }
 
 // ==================== Database ====================
@@ -588,20 +598,20 @@ document.addEventListener('DOMContentLoaded', () => {
 }
 
 var bigAddCode = `
-<p style="text-align:center;padding:10px;background:#f5f5f5;margin:10px 0">
-<a href="https://x.com/leeleepenkman" target="_blank">Follow Lee on X</a> - Father, Husband, Serial builder creating AI, crypto, games & web tools. We are friends :) AI Will Come To Life!
+<p style="text-align:center;padding:12px 14px;background:#f5f5f5;color:#1b2733;font:13.5px/1.5 -apple-system,Segoe UI,Roboto,sans-serif;border-radius:8px;max-width:720px;margin:16px auto">
+<a style="color:#0b5cad" href="https://x.com/leeleepenkman" target="_blank">Follow Lee on X</a> - Father, Husband, Serial builder creating AI, crypto, games &amp; web tools. We are friends :) AI Will Come To Life!
 <br><br>
-Check out: <a href="https://ebank.nz">eBank.nz</a> (best Art Generator) |
-<a href="https://netwrck.com">Netwrck.com</a> (best character chat and creative AI Tools) |
-<a href="https://text-generator.io">Text-Generator.io</a> (AI APIs) |
-<a href="https://bitbank.nz">BitBank.nz</a> (Crypto AI forecasting and trading bot) |
-<a href="https://readingtime.app.nz">ReadingTime</a> (Kids Reading) |
-<a href="https://rewordgame.com">RewordGame</a> |
-<a href="https://cutedsl.cc">CuTeDSL accelerated image generation</a> |
-<a href="https://openpaths.io">OpenPaths AI model APIs</a> |
-<a href="https://codex-infinity.com>CodexInfinity</a> |
-<a href="https://bigmultiplayerchess.com">BigMultiplayerChess</a> |
-<a href="https://helix.app.nz">Helix AI Assistant</a>
+Check out: <a style="color:#0b5cad" href="https://ebank.nz">eBank.nz</a> (best Art Generator) |
+<a style="color:#0b5cad" href="https://netwrck.com">Netwrck.com</a> (best character chat and creative AI Tools) |
+<a style="color:#0b5cad" href="https://text-generator.io">Text-Generator.io</a> (AI APIs) |
+<a style="color:#0b5cad" href="https://bitbank.nz">BitBank.nz</a> (Crypto AI forecasting and trading bot) |
+<a style="color:#0b5cad" href="https://readingtime.app.nz">ReadingTime</a> (Kids Reading) |
+<a style="color:#0b5cad" href="https://rewordgame.com">RewordGame</a> |
+<a style="color:#0b5cad" href="https://cutedsl.cc">CuTeDSL accelerated image generation</a> |
+<a style="color:#0b5cad" href="https://openpaths.io">OpenPaths AI model APIs</a> |
+<a style="color:#0b5cad" href="https://codex-infinity.com">CodexInfinity</a> |
+<a style="color:#0b5cad" href="https://bigmultiplayerchess.com">BigMultiplayerChess</a> |
+<a style="color:#0b5cad" href="https://helix.app.nz">Helix AI Assistant</a>
 </p>`
 
 // ==================== Utilities ====================
@@ -673,7 +683,10 @@ func NewHandler(cfg *Config, db *Database, cache *CacheManager) *Handler {
 	tplSet := pongo2.NewSet("webfiddle", loader)
 	tplSet.Debug = cfg.Debug
 
-	staticRoot := filepath.Join(cfg.DataDir, "..", "static")
+	staticRoot := os.Getenv("STATIC_DIR")
+	if staticRoot == "" {
+		staticRoot = filepath.Join(cfg.DataDir, "..", "static")
+	}
 	fs := &fasthttp.FS{
 		Root:               staticRoot,
 		IndexNames:         []string{"index.html"},
@@ -745,7 +758,7 @@ func (h *Handler) ServeHTTP(ctx *fasthttp.RequestCtx) {
 	case path == "/" && (method == "GET" || method == "HEAD"):
 		h.handleIndex(ctx)
 
-	case path == "/createfiddle" && method == "GET":
+	case path == "/createfiddle" && (method == "GET" || method == "POST"):
 		h.handleCreateFiddle(ctx)
 
 	case path == "/login" && method == "GET":
@@ -764,7 +777,7 @@ func (h *Handler) ServeHTTP(ctx *fasthttp.RequestCtx) {
 	case path == "/sitemap.xml":
 		h.handleSitemap(ctx)
 
-	case path == "/_ah/warmup":
+	case path == "/_ah/warmup" || path == "/healthz":
 		ctx.SetStatusCode(200)
 		fmt.Fprint(ctx, "ok")
 
@@ -870,32 +883,73 @@ func (h *Handler) handleFiddlePage(ctx *fasthttp.RequestCtx, fiddleKey string) {
 }
 
 func (h *Handler) handleCreateFiddle(ctx *fasthttp.RequestCtx) {
-	args := ctx.QueryArgs()
-	id := string(args.Peek("id"))
-	if id == "" {
+	getParam := func(key string) string {
+		if v := ctx.PostArgs().Peek(key); len(v) > 0 {
+			return string(v)
+		}
+		return string(ctx.QueryArgs().Peek(key))
+	}
+
+	var id, title, desc, startURL, script, style, scriptLangStr, styleLangStr string
+	ct := strings.ToLower(string(ctx.Request.Header.ContentType()))
+	if string(ctx.Method()) == "POST" && strings.Contains(ct, "application/json") {
+		var payload struct {
+			ID             string `json:"id"`
+			Title          string `json:"title"`
+			Description    string `json:"description"`
+			StartURL       string `json:"start_url"`
+			Script         string `json:"script"`
+			Style          string `json:"style"`
+			ScriptLanguage any    `json:"script_language"`
+			StyleLanguage  any    `json:"style_language"`
+		}
+		if err := json.Unmarshal(ctx.PostBody(), &payload); err != nil {
+			ctx.SetStatusCode(400)
+			fmt.Fprint(ctx, "invalid json")
+			return
+		}
+		id, title, desc, startURL, script, style = payload.ID, payload.Title, payload.Description, payload.StartURL, payload.Script, payload.Style
+		if s, ok := payload.ScriptLanguage.(string); ok {
+			scriptLangStr = s
+		}
+		if s, ok := payload.StyleLanguage.(string); ok {
+			styleLangStr = s
+		}
+	} else {
+		id = getParam("id")
+		title = getParam("title")
+		desc = getParam("description")
+		startURL = getParam("start_url")
+		script = getParam("script")
+		style = getParam("style")
+		scriptLangStr = getParam("script_language")
+		styleLangStr = getParam("style_language")
+	}
+
+	if id == "" || id == defaultFiddle.ID {
 		id = randomString(6)
 	}
 
 	scriptLang := 0
-	if sl := string(args.Peek("script_language")); sl != "" {
-		if v, ok := SCRIPT_TYPES[sl]; ok {
+	if scriptLangStr != "" {
+		if v, ok := SCRIPT_TYPES[scriptLangStr]; ok {
 			scriptLang = v
 		}
 	}
 	styleLang := 0
-	if sl := string(args.Peek("style_language")); sl != "" {
-		if v, ok := STYLE_TYPES[sl]; ok {
+	if styleLangStr != "" {
+		if v, ok := STYLE_TYPES[styleLangStr]; ok {
 			styleLang = v
 		}
 	}
 
 	fiddle := &Fiddle{
 		ID:             id,
-		Title:          string(args.Peek("title")),
-		Description:    string(args.Peek("description")),
-		StartURL:       string(args.Peek("start_url")),
-		Script:         string(args.Peek("script")),
-		Style:          string(args.Peek("style")),
+		Title:          title,
+		Description:    desc,
+		StartURL:       startURL,
+		Script:         script,
+		Style:          style,
 		ScriptLanguage: scriptLang,
 		StyleLanguage:  styleLang,
 	}
@@ -924,8 +978,13 @@ func (h *Handler) handleLogin(ctx *fasthttp.RequestCtx) {
 
 	if !h.db.CheckUser(username, password) {
 		ctx.SetStatusCode(400)
-		ctx.SetContentType("text/html")
-		fmt.Fprint(ctx, "Invalid credentials")
+		h.render(ctx, "login.html", pongo2.Context{
+			"title":        "Login",
+			"action":       "/login",
+			"submit_label": "Login",
+			"is_login":     true,
+			"error":        "Invalid username or password. Please try again.",
+		})
 		return
 	}
 
@@ -962,8 +1021,13 @@ func (h *Handler) handleRegister(ctx *fasthttp.RequestCtx) {
 
 	if err := h.db.CreateUser(username, password); err != nil {
 		ctx.SetStatusCode(400)
-		ctx.SetContentType("text/html")
-		fmt.Fprint(ctx, "User already exists")
+		h.render(ctx, "login.html", pongo2.Context{
+			"title":        "Register",
+			"action":       "/register",
+			"submit_label": "Register",
+			"is_login":     false,
+			"error":        "That username is already taken. Please choose another.",
+		})
 		return
 	}
 
@@ -1086,14 +1150,19 @@ func (h *Handler) handleMirror(ctx *fasthttp.RequestCtx, fiddleName, baseURL str
 			return match + requestBlockerScript(fiddleName)
 		})
 
-		// Inject fiddle JS/CSS
+		// Inject fiddle JS/CSS safely (avoid closing tag breakout)
 		fiddle := h.db.GetFiddleByURLKey(fiddleName)
 		if fiddle != nil {
-			script := fiddle.Script
-			style := fiddle.Style
-			extraJS := `<script id="webfiddle-js">` + script + `</script>`
-			extraCSS := `<style id="webfiddle-css">` + style + `</style>`
-			htmlStr = htmlStr + extraJS + extraCSS + bigAddCode
+			safeScript := escapeCloseTag(fiddle.Script, "script")
+			safeStyle := escapeCloseTag(fiddle.Style, "style")
+			extraCSS := `<style id="webfiddle-css">` + safeStyle + `</style>`
+			extraJS := `<script id="webfiddle-js">` + safeScript + `</script>`
+			injection := extraCSS + extraJS + bigAddCode
+			if idx := lastIndexFold(htmlStr, "</body>"); idx != -1 {
+				htmlStr = htmlStr[:idx] + injection + htmlStr[idx:]
+			} else {
+				htmlStr = htmlStr + injection
+			}
 		}
 
 		// Set CSP to allow everything
@@ -1191,6 +1260,15 @@ func (h *Handler) fetchURL(targetURL, proxyBase string) (int, map[string]string,
 
 	contentType := resp.Header.Get("Content-Type")
 	return resp.StatusCode, adjustedHeaders, body, contentType, nil
+}
+
+func escapeCloseTag(content, tag string) string {
+	re := regexp.MustCompile(`(?i)</` + tag)
+	return re.ReplaceAllString(content, `<\/`+tag)
+}
+
+func lastIndexFold(s, substr string) int {
+	return strings.LastIndex(strings.ToLower(s), strings.ToLower(substr))
 }
 
 func isProxyableHost(host string) bool {
