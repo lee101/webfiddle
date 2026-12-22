@@ -674,6 +674,7 @@ func NewHandler(cfg *Config, db *Database, cache *CacheManager) *Handler {
 	tplSet.Debug = cfg.Debug
 
 	staticRoot := filepath.Join(cfg.DataDir, "..", "static")
+	stripStaticPrefix := fasthttp.NewPathSlashesStripper(1)
 	fs := &fasthttp.FS{
 		Root:               staticRoot,
 		IndexNames:         []string{"index.html"},
@@ -682,7 +683,12 @@ func NewHandler(cfg *Config, db *Database, cache *CacheManager) *Handler {
 		Compress:           false,
 		CompressBrotli:     false,
 		CacheDuration:      24 * time.Hour,
-		PathRewrite:        fasthttp.NewPathSlashesStripper(1), // strip /static prefix
+		PathRewrite: func(ctx *fasthttp.RequestCtx) []byte {
+			if string(ctx.Path()) == "/robots.txt" {
+				return ctx.Path()
+			}
+			return stripStaticPrefix(ctx)
+		},
 	}
 
 	transport := &http.Transport{
