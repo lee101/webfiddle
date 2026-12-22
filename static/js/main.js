@@ -75,32 +75,26 @@ var main = (function ($) {
 
             var currentFiddle = fiddle.getCurrentFiddle();
 
-            $.ajax({
-                url: '/createfiddle',
-                data: currentFiddle,
-                success: function (data) {
-
-                    if (data === "success") {
-                        webutils.setIconDone('#save');
-                        fiddle.setSavedFiddle(currentFiddle);
-                        history.replaceState({}, 'fiddle', '/' + webutils.urlencode(currentFiddle.title) + '-' + currentFiddle.id);
-                        callback()
-                    }
-                },
-                "type": "GET",
-                "cache": false,
-                "error": function (xhr, error, thrown) {
-                    //flash msg
-
-                    if (error == "parsererror") {
-                    }
-                }
-            });
+            var saved = function () {
+                webutils.setIconDone('#save');
+                fiddle.setSavedFiddle(currentFiddle);
+                history.replaceState({}, 'fiddle', '/' + webutils.urlencode(currentFiddle.title) + '-' + currentFiddle.id);
+                callback();
+            };
+            var saveWithGet = function () {
+                $.ajax({url: '/createfiddle', data: currentFiddle, type: 'GET', cache: false,
+                    success: function (data) { if (data === 'success') saved(); }});
+            };
+            // POST avoids URL length limits on big fiddles; older servers only
+            // accept GET, so fall back when POST is not answered with success.
+            $.ajax({url: '/createfiddle', data: currentFiddle, type: 'POST', cache: false,
+                success: function (data) { if (data === 'success') saved(); else saveWithGet(); },
+                error: saveWithGet});
             return false;
         };
         $('#save').on('click', saveFunction);
         $(document).on('keydown', function (event) {
-            if (event.which == 83 && event.ctrlKey) {
+            if ((event.which == 83 || event.key === 's') && (event.ctrlKey || event.metaKey) && !event.altKey) {
                 event.preventDefault();
                 saveFunction();
             }
@@ -126,7 +120,10 @@ var main = (function ($) {
                 '<a class="wf-btn" target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=' + u + '"><i class="fa fa-facebook" aria-hidden="true"></i> Facebook</a>' +
                 '<a class="wf-btn" target="_blank" rel="noopener" href="https://www.reddit.com/submit?url=' + u + '&title=' + t + '"><i class="fa fa-reddit" aria-hidden="true"></i> Reddit</a>' +
                 '<a class="wf-btn" target="_blank" rel="noopener" href="https://news.ycombinator.com/submitlink?u=' + u + '&t=' + t + '"><i class="fa fa-hacker-news" aria-hidden="true"></i> Hacker News</a>' +
-                '</div><p class="wf-share_note">Links show a preview card with your fiddle title and description, so name your fiddle in the Options panel before sharing.</p></div>'
+                '</div>' +
+                '<label for="wf-share-embed">Embed code (paste into any web page)</label>' +
+                '<div class="wf-share_row"><textarea id="wf-share-embed" class="webfiddle-share-link" readonly rows="3" style="width:100%;font:12px/1.4 monospace">' + escAttr('<iframe src="' + fullUrl + '" title="' + escAttr(f.title || 'WebFiddle') + '" width="100%" height="420" loading="lazy" style="border:1px solid #d5e1ee;border-radius:8px" sandbox="allow-scripts allow-same-origin allow-forms"></iframe>') + '</textarea><button type="button" class="wf-copy" data-target="wf-share-embed">Copy</button></div>' +
+                '<p class="wf-share_note">Links show a preview card with your fiddle title and description, so name your fiddle in the Options panel before sharing.</p></div>'
             );
             $('#wf-native-share').on('click', function () {
                 navigator.share({title: f.title || 'WebFiddle', text: text, url: editorUrl}).catch(function () {});
@@ -175,10 +172,14 @@ var main = (function ($) {
         };
         $('#webfiddle_run').on('click', runFunction);
         $(document).on('keydown', function (event) {
-            if (event.which == 13 && event.ctrlKey) {
+            if (event.which == 13 && (event.ctrlKey || event.metaKey)) {
+                event.preventDefault();
                 runFunction();
             }
         });
+        $('#save').attr({role: 'button', 'aria-keyshortcuts': 'Control+S Meta+S', 'aria-label': 'Save fiddle (Ctrl+S)'});
+        $('#webfiddle_run').attr({role: 'button', 'aria-keyshortcuts': 'Control+Enter Meta+Enter', 'aria-label': 'Run fiddle (Ctrl+Enter)'});
+        $('#share').attr({role: 'button', 'aria-label': 'Share fiddle'});
 
         var fixAlts = function () {
             $('img:not([alt])').attr('alt', '');

@@ -724,6 +724,9 @@ func (h *Handler) ServeHTTP(ctx *fasthttp.RequestCtx) {
 	if h.serveBlog(ctx, path) {
 		return
 	}
+	if h.serveGallery(ctx, path) {
+		return
+	}
 
 	// Static files
 	if strings.HasPrefix(path, "/static/") {
@@ -1000,7 +1003,7 @@ func (h *Handler) handleSitemap(ctx *fasthttp.RequestCtx) {
 	fmt.Fprint(ctx, `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://webfiddle.net/</loc><lastmod>2026-10-22</lastmod><priority>1.0</priority></url>
-`+blogSitemapEntries()+`</urlset>`)
+`+blogSitemapEntries()+gallerySitemapEntries()+`</urlset>`)
 }
 
 // ==================== Mirror/Proxy Handler ====================
