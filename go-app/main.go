@@ -1294,7 +1294,7 @@ func main() {
 		server.Shutdown()
 	}()
 
-	addr := ":" + cfg.Port
+	addr := "127.0.0.1:" + cfg.Port
 	log.Printf("WebFiddle starting on %s", addr)
 	if err := server.ListenAndServe(addr); err != nil {
 		log.Fatalf("Server error: %v", err)

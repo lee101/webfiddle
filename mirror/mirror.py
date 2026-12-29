@@ -23,6 +23,8 @@ from blacklist import BLACKLISTED_URLS
 
 mirror_router = APIRouter()
 templates = Jinja2Templates(directory=".")
+# Do not rely on extension detection for .jinja2 templates.
+templates.env.autoescape = True
 
 DEBUG = False
 EXPIRATION_DELTA_SECONDS = 3600 * 24 * 30
@@ -285,7 +287,7 @@ async def home_handler(request: Request):
         "request": request,
         "secure_url": secure_url,
     }
-    return templates.TemplateResponse("main.html", context)
+    return templates.TemplateResponse(request, "main.html", context)
 
 
 add_code = """"""

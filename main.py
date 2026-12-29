@@ -22,11 +22,21 @@ from models import Fiddle, default_fiddle, init_db, DATABASE_PATH
 
 app = FastAPI()
 
-app.add_middleware(SessionMiddleware, secret_key=os.environ.get("SECRET_KEY", "changeme"))
+
+def session_key():
+    key = os.environ.get("SECRET_KEY", "").strip()
+    if len(key) < 32:
+        raise RuntimeError("Inject SECRET_KEY through the encrypted service configuration")
+    return key
+
+
+app.add_middleware(SessionMiddleware, secret_key=session_key())
 
 init_db()
 
 templates = Jinja2Templates(directory=os.path.dirname(__file__))
+# Do not rely on extension detection for .jinja2 templates.
+templates.env.autoescape = True
 debug = (
     os.environ.get("SERVER_SOFTWARE", "").startswith("Development")
     or os.environ.get("IS_DEVELOP", "") == "1"
@@ -64,7 +74,7 @@ async def main_handler(request: Request):
             "script_language": default_fiddle.script_language,
             "style_language": default_fiddle.style_language
         }
-        return templates.TemplateResponse("templates/index.jinja2", {
+        return templates.TemplateResponse(request, "templates/index.jinja2", {
             "request": request,
             "fiddle": default_fiddle,
             "current_saved_fiddle": json.dumps(current_saved_fiddle),
@@ -120,7 +130,7 @@ async def get_fiddle_handler(request: Request, fiddlekey: str):
         "script_language": current_fiddle.script_language,
         "style_language": current_fiddle.style_language
     }
-    return templates.TemplateResponse("templates/index.jinja2", {
+    return templates.TemplateResponse(request, "templates/index.jinja2", {
         "request": request,
         "fiddle": current_fiddle,
         "current_saved_fiddle": json.dumps(current_saved_fiddle),
@@ -137,6 +147,7 @@ async def get_fiddle_handler(request: Request, fiddlekey: str):
 @app.get("/login", response_class=HTMLResponse)
 async def login_form(request: Request):
     return templates.TemplateResponse(
+        request,
         "templates/login.jinja2",
         {
             "request": request,
@@ -162,6 +173,7 @@ async def login(request: Request, username: str = Form(...), password: str = For
 @app.get("/register", response_class=HTMLResponse)
 async def register_form(request: Request):
     return templates.TemplateResponse(
+        request,
         "templates/login.jinja2",
         {
             "request": request,
